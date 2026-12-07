@@ -1,0 +1,58 @@
+services:
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    container_name: enterprise-ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ./data/ollama:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_MAX_LOADED_MODELS=${OLLAMA_MAX_LOADED_MODELS:-2}
+      - OLLAMA_NUM_PARALLEL=${OLLAMA_NUM_PARALLEL:-2}
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+    networks:
+      - ai_internal_net
+
+  anythingllm:
+    image: ${ANYTHINGLLM_IMAGE:-mintplexlabs/anythingllm:latest}
+    container_name: enterprise-anythingllm
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    ports:
+      - "${ANYTHINGLLM_PORT:-3001}:3001"
+    cap_add:
+      - SYS_ADMIN
+    volumes:
+      - ./data/anythingllm/storage:/app/server/storage
+      - ./data/anythingllm/hotdir:/app/collector/hotdir
+      - ./data/anythingllm/outputs:/app/server/outputs
+    environment:
+      - STORAGE_DIR=/app/server/storage
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set in .env}
+      - DISABLE_TELEMETRY=${DISABLE_TELEMETRY:-true}
+      # LLM Configuration (100% Local Ollama)
+      - LLM_PROVIDER=ollama
+      - OLLAMA_BASE_PATH=http://ollama:11434
+      - OLLAMA_MODEL_PREF=${OLLAMA_MODEL_PREF:-qwen2.5:7b}
+      - OLLAMA_MODEL_TOKEN_LIMIT=${OLLAMA_MODEL_TOKEN_LIMIT:-8192}
+      # Embedding Configuration (Uses Ollama instead of internet-downloaded models)
+      - EMBEDDING_ENGINE=ollama
+      - EMBEDDING_BASE_PATH=http://ollama:11434
+      - EMBEDDING_MODEL_PREF=${EMBEDDING_MODEL_PREF:-nomic-embed-text}
+      # Local Vector DB
+      - VECTOR_DB=lancedb
+    networks:
+      - ai_internal_net
+
+networks:
+  ai_internal_net:
+    driver: bridge

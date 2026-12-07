@@ -1,0 +1,26 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Persistent runtime data & downloaded models (never commit GBs of weights)
+data/
+offline-bundle/
+*.tar
+*.tar.gz
+*.gguf
+*.bin
+
+# Python / tools
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
